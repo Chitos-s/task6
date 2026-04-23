@@ -21,6 +21,7 @@ fun RamAppNavHost() {
     val listState by viewModel.listState.collectAsState(initial = com.example.ramapp.ui.state.ListUiState.Loading)
     val detailState by viewModel.detailState.collectAsState(initial = com.example.ramapp.ui.state.DetailUiState.Loading)
     val selectedFilters by viewModel.selectedFilters.collectAsState()
+    val showOnlyCached by viewModel.showOnlyCached.collectAsState()
 
     NavHost(navController = navController, startDestination = "list") {
         composable("list") {
@@ -30,6 +31,8 @@ fun RamAppNavHost() {
                 onRetry = { viewModel.retryCurrentPage() },
                 onCharacterClick = { id -> navController.navigate("detail/$id") },
                 onApplyFilters = { filters -> viewModel.applyFilters(filters) },
+                showOnlyCached = showOnlyCached,
+                onShowOnlyCachedChange = { viewModel.setShowOnlyCached(it) },
                 onNextPage = { viewModel.nextPage() },
                 onPrevPage = { viewModel.prevPage() }
             )

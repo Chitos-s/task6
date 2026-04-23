@@ -23,16 +23,16 @@ class PreferencesManager @Inject constructor(
     private val dataStore = context.dataStore
 
     companion object {
-        val SHOW_ONLY_FAVORITES = booleanPreferencesKey("show_only_favorites")
+        val SHOW_ONLY_CACHED = booleanPreferencesKey("show_only_cached")
     }
 
-    val showOnlyFavoritesFlow: Flow<Boolean> = dataStore.data.map { preferences ->
-        preferences[SHOW_ONLY_FAVORITES] ?: false
+    val showOnlyCachedFlow: Flow<Boolean> = dataStore.data.map { preferences ->
+        preferences[SHOW_ONLY_CACHED] ?: false
     }
 
-    suspend fun setShowOnlyFavorites(show: Boolean) {
+    suspend fun setShowOnlyCached(show: Boolean) {
         dataStore.edit { preferences ->
-            preferences[SHOW_ONLY_FAVORITES] = show
+            preferences[SHOW_ONLY_CACHED] = show
         }
     }
 }

@@ -23,6 +23,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,6 +52,8 @@ fun CharacterGridScreen(
     onRetry: () -> Unit,
     onCharacterClick: (Int) -> Unit,
     onApplyFilters: (CharacterFilters) -> Unit,
+    showOnlyCached: Boolean,
+    onShowOnlyCachedChange: (Boolean) -> Unit,
     onNextPage: () -> Unit,
     onPrevPage: () -> Unit
 ) {
@@ -70,7 +73,6 @@ fun CharacterGridScreen(
             .fillMaxSize()
             .background(BlueGray50)
     ) {
-        // Header
         Column(modifier = Modifier.padding(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -90,7 +92,6 @@ fun CharacterGridScreen(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            // Status Filter
             Text(
                 text = "Status",
                 style = MaterialTheme.typography.labelSmall
@@ -123,7 +124,6 @@ fun CharacterGridScreen(
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            // Gender Filter
             Text(
                 text = "Gender",
                 style = MaterialTheme.typography.labelSmall
@@ -156,6 +156,23 @@ fun CharacterGridScreen(
                     label = "Unknown",
                     isSelected = selectedFilters.gender == "unknown",
                     onClick = { onApplyFilters(selectedFilters.copy(gender = "unknown")) }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Только кэш",
+                    style = MaterialTheme.typography.labelLarge
+                )
+                Switch(
+                    checked = showOnlyCached,
+                    onCheckedChange = onShowOnlyCachedChange
                 )
             }
 
@@ -241,7 +258,6 @@ fun CharacterGridScreen(
             }
         }
 
-        // Content
         when (listState) {
             ListUiState.Loading -> {
                 Column(
@@ -269,6 +285,21 @@ fun CharacterGridScreen(
                     Button(onClick = onRetry) {
                         Text(text = "Retry")
                     }
+                }
+            }
+
+            ListUiState.Empty -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .weight(1f),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "Ничего не найдено",
+                        style = MaterialTheme.typography.bodyLarge
+                    )
                 }
             }
 
