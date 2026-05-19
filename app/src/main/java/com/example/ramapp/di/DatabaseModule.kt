@@ -24,8 +24,7 @@ object DatabaseModule {
         context,
         RamAppDatabase::class.java,
         "ram_app_database"
-    ).fallbackToDestructiveMigration(true)
-    .build()
+    ).build()
     
     @Singleton
     @Provides

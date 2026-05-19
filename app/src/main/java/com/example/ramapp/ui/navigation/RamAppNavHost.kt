@@ -22,12 +22,22 @@ fun RamAppNavHost() {
     val detailState by viewModel.detailState.collectAsState(initial = com.example.ramapp.ui.state.DetailUiState.Loading)
     val selectedFilters by viewModel.selectedFilters.collectAsState()
     val showOnlyCached by viewModel.showOnlyCached.collectAsState()
+    val nameQuery by viewModel.nameQuery.collectAsState()
+    val speciesQuery by viewModel.speciesQuery.collectAsState()
+    val typeQuery by viewModel.typeQuery.collectAsState()
 
     NavHost(navController = navController, startDestination = "list") {
         composable("list") {
             CharacterGridScreen(
                 listState = listState,
                 selectedFilters = selectedFilters,
+                nameQuery = nameQuery,
+                speciesQuery = speciesQuery,
+                typeQuery = typeQuery,
+                onNameQueryChange = viewModel::updateNameQuery,
+                onSpeciesQueryChange = viewModel::updateSpeciesQuery,
+                onTypeQueryChange = viewModel::updateTypeQuery,
+                onResetTextFilters = viewModel::resetTextFilters,
                 onRetry = { viewModel.retryCurrentPage() },
                 onCharacterClick = { id -> navController.navigate("detail/$id") },
                 onApplyFilters = { filters -> viewModel.applyFilters(filters) },

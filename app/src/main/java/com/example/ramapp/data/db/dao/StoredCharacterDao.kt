@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.example.ramapp.data.db.entity.StoredCharacterEntity
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface StoredCharacterDao {
@@ -14,6 +15,18 @@ interface StoredCharacterDao {
     
     @Query("SELECT * FROM stored_characters WHERE filterHash = :filterHash AND page = :page ORDER BY id ASC")
     suspend fun getCharactersForPage(filterHash: String, page: Int): List<StoredCharacterEntity>
+
+    @Query("SELECT * FROM stored_characters WHERE filterHash = :filterHash AND page = :page ORDER BY id ASC")
+    fun observeCharactersForPage(filterHash: String, page: Int): Flow<List<StoredCharacterEntity>>
+
+    @Query("SELECT * FROM stored_characters WHERE filterHash = :filterHash ORDER BY storedAt DESC")
+    fun observeStoredCharacters(filterHash: String): Flow<List<StoredCharacterEntity>>
+
+    @Query("SELECT * FROM stored_characters ORDER BY storedAt DESC")
+    fun observeAllStoredCharacters(): Flow<List<StoredCharacterEntity>>
+
+    @Query("SELECT * FROM stored_characters ORDER BY storedAt DESC")
+    suspend fun getAllStoredCharacters(): List<StoredCharacterEntity>
 
     @Query("SELECT COALESCE(MAX(page), 0) FROM stored_characters WHERE filterHash = :filterHash")
     suspend fun getMaxStoredPage(filterHash: String): Int

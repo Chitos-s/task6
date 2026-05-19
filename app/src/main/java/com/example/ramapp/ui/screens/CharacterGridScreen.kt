@@ -8,10 +8,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -26,7 +29,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -34,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,12 +46,17 @@ import com.example.ramapp.domain.model.CharacterFilters
 import com.example.ramapp.ui.state.ListUiState
 import com.example.ramapp.ui.theme.BlueGray50
 
-private const val VARIANT_CODE = "RAM-CHAR-MOD_A2_GRID"
-
 @Composable
 fun CharacterGridScreen(
     listState: ListUiState,
     selectedFilters: CharacterFilters,
+    nameQuery: String,
+    speciesQuery: String,
+    typeQuery: String,
+    onNameQueryChange: (String) -> Unit,
+    onSpeciesQueryChange: (String) -> Unit,
+    onTypeQueryChange: (String) -> Unit,
+    onResetTextFilters: () -> Unit,
     onRetry: () -> Unit,
     onCharacterClick: (Int) -> Unit,
     onApplyFilters: (CharacterFilters) -> Unit,
@@ -57,16 +65,7 @@ fun CharacterGridScreen(
     onNextPage: () -> Unit,
     onPrevPage: () -> Unit
 ) {
-    var nameQuery by rememberSaveable { mutableStateOf(selectedFilters.name.orEmpty()) }
-    var speciesQuery by rememberSaveable { mutableStateOf(selectedFilters.species.orEmpty()) }
-    var typeQuery by rememberSaveable { mutableStateOf(selectedFilters.type.orEmpty()) }
     var showAdvanced by rememberSaveable { mutableStateOf(false) }
-
-    LaunchedEffect(selectedFilters) {
-        nameQuery = selectedFilters.name.orEmpty()
-        speciesQuery = selectedFilters.species.orEmpty()
-        typeQuery = selectedFilters.type.orEmpty()
-    }
 
     Column(
         modifier = Modifier
@@ -74,21 +73,10 @@ fun CharacterGridScreen(
             .background(BlueGray50)
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Rick and Morty Characters",
-                    style = MaterialTheme.typography.titleLarge
-                )
-                Text(
-                    text = VARIANT_CODE,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary
-                )
-            }
+            Text(
+                text = "Rick and Morty Characters",
+                style = MaterialTheme.typography.titleLarge
+            )
 
             Spacer(modifier = Modifier.height(6.dp))
 
@@ -167,7 +155,7 @@ fun CharacterGridScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Только кэш",
+                    text = "Cache only",
                     style = MaterialTheme.typography.labelLarge
                 )
                 Switch(
@@ -184,7 +172,7 @@ fun CharacterGridScreen(
                 colors = ButtonDefaults.outlinedButtonColors()
             ) {
                 Text(
-                    if (showAdvanced) "Скрыть фильтры" else "Доп. фильтры",
+                    text = if (showAdvanced) "Hide advanced filters" else "Advanced filters",
                     style = MaterialTheme.typography.labelSmall,
                     fontSize = 11.sp
                 )
@@ -195,7 +183,7 @@ fun CharacterGridScreen(
 
                 OutlinedTextField(
                     value = nameQuery,
-                    onValueChange = { nameQuery = it },
+                    onValueChange = onNameQueryChange,
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Name") },
                     singleLine = true
@@ -206,15 +194,15 @@ fun CharacterGridScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = speciesQuery,
-                        onValueChange = { speciesQuery = it },
-                        modifier = Modifier.weight(1f),
+                        onValueChange = onSpeciesQueryChange,
+                        modifier = Modifier.fillMaxWidth(0.48f),
                         label = { Text("Species") },
                         singleLine = true
                     )
                     OutlinedTextField(
                         value = typeQuery,
-                        onValueChange = { typeQuery = it },
-                        modifier = Modifier.weight(1f),
+                        onValueChange = onTypeQueryChange,
+                        modifier = Modifier.fillMaxWidth(0.48f),
                         label = { Text("Type") },
                         singleLine = true
                     )
@@ -222,37 +210,17 @@ fun CharacterGridScreen(
 
                 Spacer(modifier = Modifier.height(4.dp))
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
                     Button(
                         onClick = {
-                            onApplyFilters(
-                                selectedFilters.copy(
-                                    name = nameQuery.trim().takeIf { it.isNotEmpty() },
-                                    species = speciesQuery.trim().takeIf { it.isNotEmpty() },
-                                    type = typeQuery.trim().takeIf { it.isNotEmpty() }
-                                )
-                            )
+                            onResetTextFilters()
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.width(136.dp)
                     ) {
-                        Text("Применить")
-                    }
-                    Button(
-                        onClick = {
-                            nameQuery = ""
-                            speciesQuery = ""
-                            typeQuery = ""
-                            onApplyFilters(
-                                selectedFilters.copy(
-                                    name = null,
-                                    species = null,
-                                    type = null
-                                )
-                            )
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Сброс")
+                        Text("Reset text")
                     }
                 }
             }
@@ -263,7 +231,7 @@ fun CharacterGridScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .weight(1f),
+                        .fillMaxHeight(0.8f),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -275,7 +243,7 @@ fun CharacterGridScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .weight(1f)
+                        .fillMaxHeight(0.8f)
                         .padding(24.dp),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally
@@ -292,12 +260,12 @@ fun CharacterGridScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .weight(1f),
+                        .fillMaxHeight(0.8f),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "Ничего не найдено",
+                        text = "Nothing found",
                         style = MaterialTheme.typography.bodyLarge
                     )
                 }
@@ -308,12 +276,12 @@ fun CharacterGridScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .weight(1f),
+                            .fillMaxHeight(0.8f),
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "Ничего не найдено",
+                            text = "Nothing found",
                             style = MaterialTheme.typography.bodyLarge
                         )
                     }
@@ -323,9 +291,14 @@ fun CharacterGridScreen(
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .fillMaxHeight(0.72f)
                     ) {
-                        items(listState.items) { character ->
+                        items(
+                            items = listState.items,
+                            key = { character -> character.id }
+                        ) { character ->
                             CharacterCard(
                                 character = character,
                                 onClick = { onCharacterClick(character.id) }
@@ -338,13 +311,13 @@ fun CharacterGridScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Button(
                         onClick = onPrevPage,
                         enabled = listState.pagination.hasPrev,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.width(112.dp)
                     ) {
                         Text("Previous")
                     }
@@ -355,7 +328,7 @@ fun CharacterGridScreen(
                     Button(
                         onClick = onNextPage,
                         enabled = listState.pagination.hasNext,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.width(112.dp)
                     ) {
                         Text("Next")
                     }
@@ -392,6 +365,7 @@ private fun CharacterCard(
 ) {
     Card(
         modifier = Modifier
+            .fillMaxWidth()
             .clip(CardDefaults.shape)
             .clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -400,8 +374,10 @@ private fun CharacterCard(
             AsyncImage(
                 model = character.imageUrl,
                 contentDescription = character.name,
+                contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .height(140.dp)
+                    .fillMaxWidth()
+                    .aspectRatio(1.25f)
                     .clip(MaterialTheme.shapes.medium)
             )
             Spacer(modifier = Modifier.height(8.dp))
@@ -412,7 +388,7 @@ private fun CharacterCard(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "${character.status} • ${character.species}",
+                text = "${character.status} - ${character.species}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
