@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -49,6 +48,7 @@ import com.example.ramapp.ui.theme.BlueGray50
 @Composable
 fun CharacterGridScreen(
     listState: ListUiState,
+    listStatusMessage: String?,
     selectedFilters: CharacterFilters,
     nameQuery: String,
     speciesQuery: String,
@@ -58,6 +58,7 @@ fun CharacterGridScreen(
     onTypeQueryChange: (String) -> Unit,
     onResetTextFilters: () -> Unit,
     onRetry: () -> Unit,
+    onDismissStatusMessage: () -> Unit,
     onCharacterClick: (Int) -> Unit,
     onApplyFilters: (CharacterFilters) -> Unit,
     showOnlyCached: Boolean,
@@ -172,7 +173,7 @@ fun CharacterGridScreen(
                 colors = ButtonDefaults.outlinedButtonColors()
             ) {
                 Text(
-                    text = if (showAdvanced) "Hide advanced filters" else "Advanced filters",
+                    text = if (showAdvanced) "Hide filters" else "More filters",
                     style = MaterialTheme.typography.labelSmall,
                     fontSize = 11.sp
                 )
@@ -215,12 +216,34 @@ fun CharacterGridScreen(
                     horizontalArrangement = Arrangement.End
                 ) {
                     Button(
-                        onClick = {
-                            onResetTextFilters()
-                        },
+                        onClick = onResetTextFilters,
                         modifier = Modifier.width(136.dp)
                     ) {
-                        Text("Reset text")
+                        Text("Clear text")
+                    }
+                }
+            }
+
+            listStatusMessage?.let { message ->
+                Spacer(modifier = Modifier.height(6.dp))
+                Card {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = "Hide",
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.clickable(onClick = onDismissStatusMessage)
+                        )
                     }
                 }
             }
@@ -230,8 +253,8 @@ fun CharacterGridScreen(
             ListUiState.Loading -> {
                 Column(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .fillMaxHeight(0.8f),
+                        .fillMaxWidth()
+                        .weight(1f),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -242,8 +265,8 @@ fun CharacterGridScreen(
             is ListUiState.Error -> {
                 Column(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .fillMaxHeight(0.8f)
+                        .fillMaxWidth()
+                        .weight(1f)
                         .padding(24.dp),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally
@@ -259,8 +282,8 @@ fun CharacterGridScreen(
             ListUiState.Empty -> {
                 Column(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .fillMaxHeight(0.8f),
+                        .fillMaxWidth()
+                        .weight(1f),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -275,8 +298,8 @@ fun CharacterGridScreen(
                 if (listState.items.isEmpty()) {
                     Column(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .fillMaxHeight(0.8f),
+                            .fillMaxWidth()
+                            .weight(1f),
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
@@ -293,7 +316,7 @@ fun CharacterGridScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .fillMaxHeight(0.72f)
+                            .weight(1f)
                     ) {
                         items(
                             items = listState.items,
@@ -319,7 +342,7 @@ fun CharacterGridScreen(
                         enabled = listState.pagination.hasPrev,
                         modifier = Modifier.width(112.dp)
                     ) {
-                        Text("Previous")
+                        Text("Back")
                     }
                     Text(
                         text = "${listState.pagination.currentPage} / ${listState.pagination.totalPages}",

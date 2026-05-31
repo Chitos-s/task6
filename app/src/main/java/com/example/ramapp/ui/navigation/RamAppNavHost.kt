@@ -2,9 +2,9 @@ package com.example.ramapp.ui.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -18,18 +18,20 @@ import com.example.ramapp.ui.viewmodel.CharacterViewModel
 fun RamAppNavHost() {
     val navController = rememberNavController()
     val viewModel: CharacterViewModel = hiltViewModel()
-    val listState by viewModel.listState.collectAsState(initial = com.example.ramapp.ui.state.ListUiState.Loading)
-    val detailState by viewModel.detailState.collectAsState(initial = com.example.ramapp.ui.state.DetailUiState.Loading)
-    val selectedFilters by viewModel.selectedFilters.collectAsState()
-    val showOnlyCached by viewModel.showOnlyCached.collectAsState()
-    val nameQuery by viewModel.nameQuery.collectAsState()
-    val speciesQuery by viewModel.speciesQuery.collectAsState()
-    val typeQuery by viewModel.typeQuery.collectAsState()
+    val listState by viewModel.listState.collectAsStateWithLifecycle(initialValue = com.example.ramapp.ui.state.ListUiState.Loading)
+    val detailState by viewModel.detailState.collectAsStateWithLifecycle(initialValue = com.example.ramapp.ui.state.DetailUiState.Loading)
+    val selectedFilters by viewModel.selectedFilters.collectAsStateWithLifecycle()
+    val showOnlyCached by viewModel.showOnlyCached.collectAsStateWithLifecycle()
+    val nameQuery by viewModel.nameQuery.collectAsStateWithLifecycle()
+    val speciesQuery by viewModel.speciesQuery.collectAsStateWithLifecycle()
+    val typeQuery by viewModel.typeQuery.collectAsStateWithLifecycle()
+    val listStatusMessage by viewModel.listStatusMessage.collectAsStateWithLifecycle()
 
     NavHost(navController = navController, startDestination = "list") {
         composable("list") {
             CharacterGridScreen(
                 listState = listState,
+                listStatusMessage = listStatusMessage,
                 selectedFilters = selectedFilters,
                 nameQuery = nameQuery,
                 speciesQuery = speciesQuery,
@@ -39,6 +41,7 @@ fun RamAppNavHost() {
                 onTypeQueryChange = viewModel::updateTypeQuery,
                 onResetTextFilters = viewModel::resetTextFilters,
                 onRetry = { viewModel.retryCurrentPage() },
+                onDismissStatusMessage = viewModel::clearListStatusMessage,
                 onCharacterClick = { id -> navController.navigate("detail/$id") },
                 onApplyFilters = { filters -> viewModel.applyFilters(filters) },
                 showOnlyCached = showOnlyCached,

@@ -28,6 +28,63 @@ interface StoredCharacterDao {
     @Query("SELECT * FROM stored_characters ORDER BY storedAt DESC")
     suspend fun getAllStoredCharacters(): List<StoredCharacterEntity>
 
+    @Query(
+        """
+        SELECT sc.* FROM stored_characters sc
+        INNER JOIN (
+            SELECT id, MAX(rowid) AS latestRowId
+            FROM stored_characters
+            WHERE storedAt >= :expirationTime
+            GROUP BY id
+        ) latest ON latest.id = sc.id AND latest.latestRowId = sc.rowid
+        WHERE (:status IS NULL OR LOWER(sc.status) = LOWER(:status))
+          AND (:gender IS NULL OR LOWER(sc.gender) = LOWER(:gender))
+          AND (:nameQuery IS NULL OR LOWER(sc.name) LIKE '%' || LOWER(:nameQuery) || '%')
+          AND (:speciesQuery IS NULL OR LOWER(sc.species) LIKE '%' || LOWER(:speciesQuery) || '%')
+          AND (:typeQuery IS NULL OR LOWER(sc.type) LIKE '%' || LOWER(:typeQuery) || '%')
+        ORDER BY sc.id ASC
+        LIMIT :limit OFFSET :offset
+        """
+    )
+    fun observeLatestFilteredCharactersPage(
+        expirationTime: Long,
+        status: String?,
+        gender: String?,
+        nameQuery: String?,
+        speciesQuery: String?,
+        typeQuery: String?,
+        limit: Int,
+        offset: Int
+    ): Flow<List<StoredCharacterEntity>>
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM (
+            SELECT sc.id FROM stored_characters sc
+            INNER JOIN (
+                SELECT id, MAX(rowid) AS latestRowId
+                FROM stored_characters
+                WHERE storedAt >= :expirationTime
+                GROUP BY id
+            ) latest ON latest.id = sc.id AND latest.latestRowId = sc.rowid
+            WHERE (:status IS NULL OR LOWER(sc.status) = LOWER(:status))
+              AND (:gender IS NULL OR LOWER(sc.gender) = LOWER(:gender))
+              AND (:nameQuery IS NULL OR LOWER(sc.name) LIKE '%' || LOWER(:nameQuery) || '%')
+              AND (:speciesQuery IS NULL OR LOWER(sc.species) LIKE '%' || LOWER(:speciesQuery) || '%')
+              AND (:typeQuery IS NULL OR LOWER(sc.type) LIKE '%' || LOWER(:typeQuery) || '%')
+            GROUP BY sc.id
+        )
+        """
+    )
+    fun observeLatestFilteredCharacterCount(
+        expirationTime: Long,
+        status: String?,
+        gender: String?,
+        nameQuery: String?,
+        speciesQuery: String?,
+        typeQuery: String?
+    ): Flow<Int>
+
     @Query("SELECT COALESCE(MAX(page), 0) FROM stored_characters WHERE filterHash = :filterHash")
     suspend fun getMaxStoredPage(filterHash: String): Int
     

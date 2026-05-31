@@ -1,65 +1,59 @@
-RAMApp4
+# RAMApp4
 
-Приложение для просмотра персонажей Rick and Morty на базе проекта из ДЗ4/ДЗ5 с реактивной логикой списка на `Flow`.
+Android app for browsing Rick and Morty characters with reactive list state built on `Flow`, local caching in `Room`, and a `Cache only` mode stored in `DataStore`.
 
-API
-- Rick and Morty API: https://rickandmortyapi.com/documentation
+## Key points
 
-Что здесь реактивное
-- `selectedFilters: StateFlow<CharacterFilters>` хранит применённые фильтры по `status` и `gender`.
-- `nameQuery`, `speciesQuery`, `typeQuery`: `StateFlow<String>` хранят сырой текстовый ввод для live-search.
-- `currentPage: StateFlow<Int>` хранит текущую страницу.
-- `showOnlyCachedFlow: Flow<Boolean>` приходит из DataStore и переключает источник данных списка.
-- `refreshTrigger: SharedFlow<Unit>` моделирует ручной `retry/refresh`.
-- Room отдаёт `Flow` для кэшированной страницы, количества кэшированных страниц и полного локального пула персонажей.
+- The catalog state is assembled from multiple real sources:
+  - selected filters,
+  - current page,
+  - `Cache only` preference,
+  - local Room cache,
+  - remote API response.
+- A successful API response is rendered immediately and does not wait for a Room re-emit.
+- Network failure does not silently masquerade as success:
+  - if cache exists, cached content stays visible with a status message,
+  - if cache is empty, the screen stays in `Error`.
 
-Как собирается список
-- `combine(...)` объединяет:
-  - применённые фильтры,
-  - текстовые query,
-  - текущую страницу,
-  - режим `Только кэш`,
-  - данные из Room.
-- `debounce(300)` сглаживает быстрый ввод в текстовые фильтры.
-- `distinctUntilChanged()` убирает повторные state-driven запросы.
-- `merge(...)` добавляет отдельный поток ручного `retry/refresh`, который не теряется из-за `distinctUntilChanged()`.
-- `flatMapLatest(...)` отменяет устаревшую загрузку, если пользователь быстро меняет фильтр, текст или страницу.
+## Architecture
 
-Поведение списка
-- В обычном режиме экран может сначала показать кэшированную страницу, а затем обновиться после сетевой загрузки и сохранения в Room.
-- В режиме `Только кэш` экран не ходит в API:
-  - читает данные только из Room,
-  - фильтрует весь локальный кэш по `name/species/type/status/gender`,
-  - сам считает локальную пагинацию,
-  - приводит текущую страницу к доступному диапазону.
+- `CharacterViewModel`
+  - owns UI-facing state,
+  - handles filters, page changes, retry, and detail loading,
+  - delegates catalog assembly to the data layer.
 
-Почему это не просто `MutableStateFlow + copy`
-- Список зависит от нескольких независимых потоков.
-- Есть источники из data layer: DataStore и Room `Flow`.
-- Изменения в Room реально меняют UI без ручной перезагрузки.
-- `SharedFlow` используется как поток действий пользователя, а не как одноразовый event-bus для snackbar.
+- `CharacterCatalogService`
+  - combines online and cache-only scenarios,
+  - saves fresh remote data to Room,
+  - returns a ready-to-render catalog stream.
 
-Что хранится в Room
-- `stored_characters`
-  - кэш страниц по конкретному набору фильтров,
-  - общий локальный пул персонажей для `Только кэш`,
-  - fallback для списка и detail-экрана.
-- `filter_state`
-  - последние фильтры,
-  - последняя открытая страница,
-  - последнее известное `totalPages`.
+- `CharacterStorageService`
+  - manages local cache access,
+  - provides paged and filtered Room flows,
+  - uses SQL-side filtering for `Cache only`.
 
-Что проверить
-1. Открыть список и менять `status`/`gender`.
-2. Открыть доп. фильтры и печатать в `name`, `species`, `type` без кнопки `Apply`.
-3. Переходить по страницам и проверить, что пагинация не дёргается.
-4. Загрузить несколько страниц без фильтров, включить `Только кэш` и проверить локальный поиск по уже сохранённым персонажам.
-5. Проверить `Только кэш` с комбинациями фильтров, например `species + status`.
-6. Выключить интернет и проверить fallback в Room для списка и detail.
-7. Перезапустить приложение и проверить восстановление фильтров, страницы и кэша.
+- `FilterStateService`
+  - persists last used filters,
+  - persists current page and total page count.
 
-Ожидаемые UI-состояния
+## Offline behavior
+
+- Normal mode:
+  - cached content may be shown while network loading is in progress,
+  - fresh remote content replaces it immediately after success.
+
+- `Cache only` mode:
+  - API is not called,
+  - Room provides locally filtered content,
+  - page count is calculated from cached rows.
+
+- Character detail:
+  - network is tried first,
+  - local cached item by `id` is used as fallback.
+
+## Main UI states
+
 - `Loading`
-- `Error + Retry`
+- `Error`
 - `Empty`
-- `Success`
+- `Content`

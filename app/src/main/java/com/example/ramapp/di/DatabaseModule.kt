@@ -2,6 +2,7 @@ package com.example.ramapp.di
 
 import android.content.Context
 import androidx.room.Room
+import com.example.ramapp.data.db.MIGRATION_1_2
 import com.example.ramapp.data.db.RamAppDatabase
 import com.example.ramapp.data.db.dao.StoredCharacterDao
 import com.example.ramapp.data.db.dao.FilterStateDao
@@ -24,7 +25,9 @@ object DatabaseModule {
         context,
         RamAppDatabase::class.java,
         "ram_app_database"
-    ).build()
+    )
+        .addMigrations(MIGRATION_1_2)
+        .build()
     
     @Singleton
     @Provides

@@ -5,10 +5,15 @@ import com.example.ramapp.data.db.entity.StoredCharacterEntity
 import com.example.ramapp.domain.model.Character
 import com.example.ramapp.domain.model.CharacterFilters
 import javax.inject.Inject
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class CharacterStorageService @Inject constructor(
     private val storedCharacterDao: StoredCharacterDao
 ) {
@@ -16,6 +21,7 @@ class CharacterStorageService @Inject constructor(
     companion object {
         private const val STORAGE_DURATION_MS = 24 * 60 * 60 * 1000L
         private const val PAGE_SIZE = 20
+        private const val EXPIRATION_REFRESH_MS = 60 * 1000L
     }
 
     suspend fun getStoredCharacters(filters: CharacterFilters): List<Character> {
@@ -44,48 +50,63 @@ class CharacterStorageService @Inject constructor(
 
     fun observeCharactersForPage(filters: CharacterFilters, page: Int): Flow<List<Character>> {
         val filterKey = generateFilterKey(filters)
-        return storedCharacterDao.observeCharactersForPage(filterKey, page)
-            .map { entities ->
-                val expirationTime = System.currentTimeMillis() - STORAGE_DURATION_MS
-                entities
-                    .filter { it.storedAt > expirationTime }
-                    .map { it.toCharacter() }
-            }
-            .distinctUntilChanged()
+        return expirationTimeFlow().flatMapLatest { expirationTime ->
+            storedCharacterDao.observeCharactersForPage(filterKey, page)
+                .map { entities ->
+                    entities
+                        .filter { it.storedAt > expirationTime }
+                        .map { it.toCharacter() }
+                }
+        }.distinctUntilChanged()
     }
 
     fun observeMaxStoredPage(filters: CharacterFilters): Flow<Int> {
         val filterKey = generateFilterKey(filters)
-        return storedCharacterDao.observeStoredCharacters(filterKey)
-            .map { entities ->
-                val expirationTime = System.currentTimeMillis() - STORAGE_DURATION_MS
-                entities
-                    .filter { it.storedAt > expirationTime }
-                    .maxOfOrNull { it.page }
-                    ?: 0
-            }
-            .distinctUntilChanged()
+        return expirationTimeFlow().flatMapLatest { expirationTime ->
+            storedCharacterDao.observeStoredCharacters(filterKey)
+                .map { entities ->
+                    entities
+                        .filter { it.storedAt > expirationTime }
+                        .maxOfOrNull { it.page }
+                        ?: 0
+                }
+        }.distinctUntilChanged()
     }
 
     fun observeLocallyFilteredCharactersForPage(
         filters: CharacterFilters,
         page: Int
     ): Flow<List<Character>> {
-        return storedCharacterDao.observeAllStoredCharacters()
-            .map { entities ->
-                buildLocallyFilteredPage(entities, filters, page)
+        val offset = (page.coerceAtLeast(1) - 1) * PAGE_SIZE
+        return expirationTimeFlow().flatMapLatest { expirationTime ->
+            storedCharacterDao.observeLatestFilteredCharactersPage(
+                expirationTime = expirationTime,
+                status = filters.status,
+                gender = filters.gender,
+                nameQuery = filters.name,
+                speciesQuery = filters.species,
+                typeQuery = filters.type,
+                limit = PAGE_SIZE,
+                offset = offset
+            ).map { entities ->
+                entities.map { it.toCharacter() }
             }
-            .distinctUntilChanged()
+        }.distinctUntilChanged()
     }
 
     fun observeLocallyFilteredPageCount(filters: CharacterFilters): Flow<Int> {
-        return storedCharacterDao.observeAllStoredCharacters()
-            .map { entities ->
-                buildLocallyFilteredCharacters(entities, filters)
-                    .let { characters -> ((characters.size - 1) / PAGE_SIZE) + 1 }
-                    .coerceAtLeast(1)
+        return expirationTimeFlow().flatMapLatest { expirationTime ->
+            storedCharacterDao.observeLatestFilteredCharacterCount(
+                expirationTime = expirationTime,
+                status = filters.status,
+                gender = filters.gender,
+                nameQuery = filters.name,
+                speciesQuery = filters.species,
+                typeQuery = filters.type
+            ).map { count ->
+                if (count == 0) 1 else ((count - 1) / PAGE_SIZE) + 1
             }
-            .distinctUntilChanged()
+        }.distinctUntilChanged()
     }
 
     suspend fun getStoredCharacter(id: Int, filters: CharacterFilters): Character? {
@@ -156,6 +177,13 @@ class CharacterStorageService @Inject constructor(
         storedCharacterDao.clearAllData()
     }
 
+    private fun expirationTimeFlow(): Flow<Long> = flow {
+        while (true) {
+            emit(System.currentTimeMillis() - STORAGE_DURATION_MS)
+            delay(EXPIRATION_REFRESH_MS)
+        }
+    }
+
     private fun generateFilterKey(filters: CharacterFilters): String {
         return listOf(
             "name=${filters.name.orEmpty().trim()}",
@@ -164,51 +192,6 @@ class CharacterStorageService @Inject constructor(
             "type=${filters.type.orEmpty().trim()}",
             "gender=${filters.gender.orEmpty().trim()}"
         ).joinToString("&")
-    }
-
-    private fun buildLocallyFilteredPage(
-        entities: List<StoredCharacterEntity>,
-        filters: CharacterFilters,
-        page: Int
-    ): List<Character> {
-        val characters = buildLocallyFilteredCharacters(entities, filters)
-        val fromIndex = ((page - 1).coerceAtLeast(1) - 1) * PAGE_SIZE
-        if (fromIndex >= characters.size) return emptyList()
-        val toIndex = minOf(fromIndex + PAGE_SIZE, characters.size)
-        return characters.subList(fromIndex, toIndex)
-    }
-
-    private fun buildLocallyFilteredCharacters(
-        entities: List<StoredCharacterEntity>,
-        filters: CharacterFilters
-    ): List<Character> {
-        val expirationTime = System.currentTimeMillis() - STORAGE_DURATION_MS
-        return entities
-            .filter { it.storedAt > expirationTime }
-            .distinctBy { it.id }
-            .filter { entity ->
-                filters.status?.equals(entity.status, ignoreCase = true) ?: true
-            }
-            .filter { entity ->
-                filters.gender?.equals(entity.gender, ignoreCase = true) ?: true
-            }
-            .filter { entity ->
-                filters.name?.let { query ->
-                    entity.name.contains(query, ignoreCase = true)
-                } ?: true
-            }
-            .filter { entity ->
-                filters.species?.let { query ->
-                    entity.species.contains(query, ignoreCase = true)
-                } ?: true
-            }
-            .filter { entity ->
-                filters.type?.let { query ->
-                    entity.type.contains(query, ignoreCase = true)
-                } ?: true
-            }
-            .sortedBy { it.id }
-            .map { it.toCharacter() }
     }
 
     private fun StoredCharacterEntity.toCharacter() = Character(
